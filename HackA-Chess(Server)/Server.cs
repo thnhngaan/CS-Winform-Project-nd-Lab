@@ -201,6 +201,7 @@ namespace HackA_Chess_Server_
                         if (parts[0] == "RESET_VERIFY")
                         {
                             string msgemail;
+
                             // RESET_VERIFY|email|otp|newPasswordHash
                             if (parts.Length < 4)
                             {
@@ -455,7 +456,7 @@ namespace HackA_Chess_Server_
                             byte[] data = Encoding.UTF8.GetBytes(response);
                             await stream.WriteAsync(data, 0, data.Length);
                             await BroadcastRoomUpdateAsync(roomId);
-                            // ❌ KHÔNG gọi StartGameForRoomAsync ở đây nữa
+                            // Không gọi StartGameForRoomAsync ở đây nữa
                             continue;
                         }
 
@@ -492,7 +493,7 @@ namespace HackA_Chess_Server_
                             await stream.WriteAsync(data, 0, data.Length);
 
                             await BroadcastRoomUpdateAsync(roomId);
-                            // ❌ KHÔNG gọi StartGameForRoomAsync ở đây nữa
+                            // không gọi StartGameForRoomAsync ở đây nữa
                             continue;
                         }
                         if (parts[0] == "READY")
@@ -823,7 +824,7 @@ namespace HackA_Chess_Server_
                                     }
                                 }
 
-                                // CHƯA CÓ ROW => TẠO LỜI MỜI
+                                // chưa có row thì tạo lời mời 
                                 InsertPendingInvite(me, target);
 
                                 await SendLineAsync(client, $"FRIEND_INVITE|OK|{target}\n");
@@ -862,7 +863,7 @@ namespace HackA_Chess_Server_
                                     await PushToUserIfOnline(fromUser, $"FRIEND_STATUS|{KeyUser(me)}|1\n");
                                     await SendLineAsync(client, $"FRIEND_STATUS|{KeyUser(fromUser)}|{(IsOnline(fromUser) ? 1 : 0)}\n");
                                 }
-                                else //DECLINE (từ chối)
+                                else // Từ chối
                                 {
                                     DeclineInvite(fromUser, me);
                                     await SendLineAsync(client, $"FRIEND_RESP_ACK|OK|{fromUser}|DECLINE\n");
@@ -976,7 +977,7 @@ namespace HackA_Chess_Server_
                             string roomId = (parts[1] ?? "").Trim();
                             string sender = (parts[2] ?? "").Trim();
 
-                            // lấy message phần sau dấu | thứ 3 (đúng như bạn làm)
+                            // lấy message phần sau dấu | thứ 3 
                             int p1 = msg.IndexOf('|');
                             int p2 = msg.IndexOf('|', p1 + 1);
                             int p3 = msg.IndexOf('|', p2 + 1);
@@ -985,7 +986,7 @@ namespace HackA_Chess_Server_
 
                             AppendText($"[CHAT] recv sender='{sender}' room='{roomId}' msg='{chatMsg}'");
 
-                            // === 1) Echo lại cho sender (giữ như bạn) ===
+                            // 1. Echo lại cho sender
                             try
                             {
                                 string selfMsg = $"CHAT|{roomId}|{sender}|{chatMsg}\n";
@@ -997,13 +998,13 @@ namespace HackA_Chess_Server_
                                 AppendText($"[CHAT] Echo fail sender='{sender}': {ex.Message}");
                             }
 
-                            // === 2) Tìm opponent (QUAN TRỌNG: Trim + case-insensitive) ===
+                            //+2. Tìm opponent 
                             string opponent = GetOpponentOf(roomId, sender);
                             opponent = (opponent ?? "").Trim();
 
                             AppendText($"[CHAT] opponent='{opponent}'");
 
-                            // === 3) Gửi cho opponent ===
+                            // 3. Gửi cho opponent
                             if (!string.IsNullOrEmpty(opponent))
                             {
                                 TcpClient oppClient = null;
@@ -1127,14 +1128,14 @@ namespace HackA_Chess_Server_
                                 continue;
                             }
 
-                            // 1) toast
+                            // 1. toast
                             await BroadcastRoom(host, clientUser, $"RESIGNED|{roomId}|{resigner}\n");
 
-                            // 2) update elo + history 1 lần
+                            // 2. update elo + history 1 lần
                             var elo = UpdateEloAndInsertHistory(int.Parse(roomId), host, clientUser, winnerColor);
 
-                            // 3) gửi gameover format mới (WIN/LOSE + elo) cho cả 2
-                            // (giống y chang logic bạn đang có trong case GAME_OVER)
+                            // 3. gửi gameover format mới (WIN/LOSE + elo) cho cả 2
+                     
                             SendToUserIfOnline(host, winnerColor == "white"
                                 ? $"GAME_OVER|{roomId}|WIN|{winnerColor}|{elo.beforeW}|{elo.afterW}|{elo.beforeB}|{elo.afterB}\n"
                                 : $"GAME_OVER|{roomId}|LOSE|{winnerColor}|{elo.beforeW}|{elo.afterW}|{elo.beforeB}|{elo.afterB}\n");
@@ -1389,7 +1390,7 @@ namespace HackA_Chess_Server_
             using var conn = Connection.GetSqlConnection();
             conn.Open();
 
-            //Chỉ mark nếu IsClosed=0, đảm bảo atomic
+            //Chỉ mark nếu IsClosed=0
             using var cmd = new SqlCommand(@"UPDATE ROOM SET IsClosed = 1 WHERE RoomID = @id AND IsClosed = 0;", conn);
 
             cmd.Parameters.AddWithValue("@id", roomId);
@@ -1570,7 +1571,7 @@ namespace HackA_Chess_Server_
             if (users == null) return;
             var (host, client) = users.Value;
 
-            //chưa đủ 2 người thì vẫn broadcast trạng thái (để UI biết)
+            //chưa đủ 2 người thì vẫn broadcast trạng thái
             if (string.IsNullOrEmpty(host) || string.IsNullOrEmpty(client))
                 return;
 
@@ -2622,10 +2623,10 @@ ORDER BY mh.PlayedAt DESC, mh.MatchID DESC;";
         #region rematch
         private async Task HandleRoomInfoAsync(string roomId, TcpClient requester)
         {
-            // 1) đẩy ROOM_UPDATE để UI biết host/client hiện tại
+            // đẩy ROOM_UPDATE để UI biết host/client hiện tại
             await BroadcastRoomUpdateAsync(roomId);
 
-            // 2) gửi READY_STATE hiện tại cho requester
+            //gửi READY_STATE hiện tại cho requester
             bool hostReady = false, clientReady = false, running = false;
             lock (RoomStateLock)
             {
